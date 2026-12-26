@@ -1,0 +1,5 @@
+Agent/bin/
+Agent/obj/
+target/
+dist/
+checks/
