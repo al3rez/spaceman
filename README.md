@@ -1,5 +1,7 @@
 # Spaceman
 
+An experimental [Windows x64 port](docs/windows.md) shares the Rust layout engine and uses a native Windows agent. See the guide for build instructions, shortcuts and window recovery.
+
 Spaceman is a native macOS tiling window manager for Apple silicon built around stable logical
 windows. Selecting a native tab in Ghostty, Safari, Finder, or Terminal replaces its underlying
 Accessibility window in place without creating a new tile, and Spaceman runs with standard
