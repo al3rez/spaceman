@@ -3,9 +3,10 @@ pub mod window_scope;
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-    AppInstanceId, AppObservation, NativeObservation, Placement, Reconciliation, Settings, macos,
+    AppInstanceId, AppObservation, NativeObservation, Placement, Reconciliation, Settings,
 };
 
+#[cfg(target_os = "macos")]
 pub fn add_absent_applications(
     observation: &mut NativeObservation,
     known_apps: &mut HashMap<AppInstanceId, String>,
@@ -13,7 +14,7 @@ pub fn add_absent_applications(
     add_absent_applications_with(
         observation,
         known_apps,
-        macos::is_process_incarnation_running,
+        crate::macos::is_process_incarnation_running,
         |_| true,
     );
 }

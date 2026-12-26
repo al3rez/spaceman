@@ -120,6 +120,11 @@ pub enum JournalEvent {
     EventTapDisabled {
         reason: TapDisabledReason,
     },
+    #[cfg(windows)]
+    ResumeRecovery {
+        retained: usize,
+        restored: usize,
+    },
     Stop,
 }
 
@@ -164,6 +169,8 @@ pub enum PlacementSource {
     Active,
     /// A remembered placement from an earlier instance of its app.
     Recall,
+    #[cfg(windows)]
+    Launch,
     /// A configured route rule.
     Rule,
 }
@@ -174,6 +181,8 @@ impl PlacementSource {
         match self {
             Self::Active => "opened on the active workspace",
             Self::Recall => "recalled from memory",
+            #[cfg(windows)]
+            Self::Launch => "launched on workspace switch",
             Self::Rule => "routed by a rule",
         }
     }
@@ -436,6 +445,7 @@ pub fn unix_millis() -> u64 {
 /// The worker and the main thread both append; one at a time, so a rotation never renames a
 /// file another append just created.
 pub fn append(path: &Path, rotated: &Path, line: &JournalLine) -> Result<(), String> {
+    #[cfg(unix)]
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     static APPENDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _appending = APPENDING
@@ -448,18 +458,22 @@ pub fn append(path: &Path, rotated: &Path, line: &JournalLine) -> Result<(), Str
     if std::fs::metadata(path).is_ok_and(|metadata| metadata.len() > MAX_JOURNAL_BYTES) {
         std::fs::rename(path, rotated)
             .map_err(|error| format!("failed to rotate journal: {error}"))?;
+        #[cfg(unix)]
         std::fs::set_permissions(rotated, std::fs::Permissions::from_mode(0o600))
             .map_err(|error| format!("failed to secure rotated journal: {error}"))?;
     }
     let mut bytes =
         serde_json::to_vec(line).map_err(|error| format!("failed to encode journal: {error}"))?;
     bytes.push(b'\n');
-    std::fs::OpenOptions::new()
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(unix)]
+    options.mode(0o600);
+    options
         .create(true)
         .append(true)
-        .mode(0o600)
         .open(path)
         .and_then(|mut file| {
+            #[cfg(unix)]
             file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
             file.write_all(&bytes)
         })

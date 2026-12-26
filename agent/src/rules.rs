@@ -223,6 +223,32 @@ impl Doc {
         }
     }
 
+    #[cfg(windows)]
+    pub fn route_all(&self, index: usize) -> bool {
+        self.doc
+            .get("rules")
+            .and_then(|rows| rows.get(index))
+            .and_then(|row| row.get("windows"))
+            .and_then(Item::as_str)
+            == Some("all")
+    }
+
+    #[cfg(windows)]
+    pub fn set_route_all(&mut self, index: usize, all: bool) -> Result<(), String> {
+        let table = self
+            .doc
+            .get_mut("rules")
+            .and_then(|rows| rows.get_mut(index))
+            .and_then(Item::as_table_like_mut)
+            .ok_or("Missing route")?;
+        if all {
+            set_table_item(table, "windows", value("all"));
+        } else {
+            table.remove("windows");
+        }
+        Ok(())
+    }
+
     /// Sends rule `index`'s windows to `place`.
     pub fn place(&mut self, index: usize, place: Place) {
         match self.doc.get_mut("rules") {
@@ -340,6 +366,7 @@ impl Doc {
     }
 
     /// `config.toml`'s path shortened with `~`, falling back to the default location in fixtures.
+    #[cfg(not(windows))]
     pub fn display_path(&self) -> String {
         self.path
             .clone()

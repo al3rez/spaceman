@@ -6,19 +6,12 @@
 //! recovery frame. Time is passed in; nothing here reads a clock.
 
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+#[cfg(test)]
+use std::time::Duration;
+use std::time::Instant;
 
+use crate::parking_policy::{PARK_SETTLE_GRACE, PARKING_EXEMPT_WINDOW, SET_ASIDE_UNHIDE_GRACE};
 use crate::{AppInstanceId, PhysicalWindowId, Rect};
-
-/// How long a park or restore write may still be applying inside the app. Until then an
-/// on-screen observation of the window is not trusted as a genuine reappearance.
-pub(in crate::app) const PARK_SETTLE_GRACE: Duration = Duration::from_secs(2);
-/// Two confirmed self-un-parks within this window exempt the window from parking: its
-/// application insists on managing it, and fighting back loses.
-const PARKING_EXEMPT_WINDOW: Duration = Duration::from_secs(300);
-/// How long after an app was observed hidden/set-aside its unhiding siblings
-/// re-park cleanly without counting toward a parking exemption (#787).
-const SET_ASIDE_UNHIDE_GRACE: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::app) struct ParkRecord {

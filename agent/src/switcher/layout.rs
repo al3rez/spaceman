@@ -7,6 +7,12 @@
 //! columns), plus exact targets for the springing focus ring and the drop targets a drag aims at.
 //! Every rectangle is in one canvas space, so a window that moves desks, or floats, flies there.
 
+#[cfg(windows)]
+use super::{
+    SlotId, SwitchWindowTarget, UiSwitcherDisplay, UiSwitcherSelection, UiSwitcherSnapshot,
+    UiSwitcherTile, UiSwitcherWorkspace, WorkspaceId, grow, hud_preview_rect,
+};
+#[cfg(not(windows))]
 use spaceman::{
     SlotId, WorkspaceId,
     app::{
@@ -22,6 +28,7 @@ use super::look::{
     ROW_GAP, SCREEN_H, STACK_CHIP_GAP, STACK_CHIP_H, STACK_CHIP_RADIUS, STACK_CHIP_W, TILE_GAP,
     TILE_RADIUS,
 };
+#[cfg(not(windows))]
 use crate::hud::grow;
 
 /// A portrait display's desk: the landscape one turned on its side at the same height.

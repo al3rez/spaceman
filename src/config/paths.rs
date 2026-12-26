@@ -35,6 +35,15 @@ pub fn modified() -> Option<std::time::SystemTime> {
     std::fs::metadata(config_path()?).ok()?.modified().ok()
 }
 
+#[cfg(windows)]
+pub fn windows_pipe_name() -> Result<String, String> {
+    let name = std::env::var_os("USERNAME")
+        .and_then(|v| v.into_string().ok())
+        .filter(|s| !s.is_empty() && !s.contains(['/', '\\']))
+        .ok_or("Missing or invalid Windows user name")?;
+    Ok(format!(r"\\.\pipe\Spaceman.Windows.{name}"))
+}
+
 pub fn config_path() -> Option<PathBuf> {
     std::env::var_os("SPACEMAN_CONFIG")
         .map(PathBuf::from)
@@ -45,6 +54,9 @@ pub fn application_support_path(file: &str) -> Option<PathBuf> {
     std::env::var_os("SPACEMAN_APPLICATION_SUPPORT")
         .map(PathBuf::from)
         .or_else(|| {
+            #[cfg(windows)]
+            return std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("Spaceman"));
+            #[cfg(unix)]
             std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .map(|home| home.join("Library/Application Support/Spaceman"))
@@ -134,6 +146,9 @@ pub(crate) fn seed_first_run_config() -> Result<bool, String> {
         return Ok(false);
     };
     seed_first_run_config_at(support_dir, &config_path, || {
+        #[cfg(windows)]
+        return true;
+        #[cfg(target_os = "macos")]
         crate::keyboard_layout::LayoutSnapshot::current()
             .is_ok_and(|layout| layout.option_types_ascii_punctuation())
     })

@@ -73,6 +73,8 @@ impl<'a> Summary<'a> {
                     secure_input_since = None;
                     summary.starts.push(line);
                 }
+                #[cfg(windows)]
+                JournalEvent::ResumeRecovery { .. } => {}
                 JournalEvent::Stop => {
                     open.clear();
                     secure_input_since = None;
@@ -465,6 +467,10 @@ fn describe(windows: &[&ArrangedWindow]) -> String {
 /// The last segment of a bundle ID: `com.apple.Safari` → `Safari`.
 #[must_use]
 pub fn short_bundle_name(bundle_id: &str) -> &str {
+    #[cfg(windows)]
+    if let Some(name) = bundle_id.strip_suffix(".exe").filter(|s| !s.is_empty()) {
+        return name;
+    }
     bundle_id
         .rsplit('.')
         .next()

@@ -1,5 +1,12 @@
 #[allow(unsafe_code)]
+#[cfg(unix)]
 pub mod agent_log;
+#[cfg(windows)]
+pub mod agent_log {
+    pub fn write_line(line: &str) {
+        eprint!("{line}");
+    }
+}
 #[cfg(target_os = "macos")]
 pub mod app;
 pub mod config;
@@ -7,6 +14,8 @@ pub mod config;
 pub mod control;
 pub mod deep_link;
 pub mod defaults;
+#[cfg(any(windows, target_os = "macos"))]
+mod display_policy;
 pub mod geometry;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
@@ -18,7 +27,7 @@ pub mod journal;
 #[allow(unsafe_code)]
 mod keyboard_layout;
 mod layout_tree;
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 pub mod live;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
@@ -33,6 +42,17 @@ pub mod navigation;
 pub mod observation;
 pub mod onboarding_plan;
 pub mod option_click;
+#[cfg(any(windows, target_os = "macos"))]
+mod parking_policy;
+#[cfg(all(windows, test))]
+#[path = "app"]
+mod app {
+    // Exercise the original parking table's timing and rollback invariants
+    // without linking macOS window-server calls into the Windows library.
+    #[allow(dead_code)]
+    #[path = "parking/table.rs"]
+    mod table;
+}
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub mod permission_guide;
@@ -54,6 +74,23 @@ pub mod switcher;
 mod termination;
 #[cfg(target_os = "macos")]
 mod updater;
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod windows;
+#[cfg(windows)]
+extern crate self as spaceman;
+#[cfg(windows)]
+#[path = "../agent/src"]
+mod settings_editor {
+    pub mod activity;
+    #[path = "panes/shortcuts/catalog.rs"]
+    pub mod catalog;
+    pub mod rules;
+}
+#[cfg(windows)]
+#[path = "../agent/src/window_overlay/place.rs"]
+mod card_placement;
+#[cfg(target_os = "macos")]
 pub use updater::build_version;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
@@ -97,4 +134,9 @@ pub fn parse_resize_to(dimension: &str, points: &str) -> Result<(Axis, i32), Str
             format!("resize {dimension} takes a size from 1 to {MAX_RESIZE_POINTS} points, got {points:?}")
         })?;
     Ok((axis, points))
+}
+
+#[cfg(windows)]
+pub fn build_version() -> &'static str {
+    concat!(env!("CARGO_PKG_VERSION"), "-windows")
 }

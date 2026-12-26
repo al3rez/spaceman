@@ -9,12 +9,14 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+#[cfg(not(windows))]
 use rune::{El, Tx, row, text};
 use spaceman::journal::{
     AnomalyKind, AnomalyState, JournalEvent, JournalLine, SecureInputState, Summary,
     TapDisabledReason, human_age, human_duration, short_bundle_name,
 };
 
+#[cfg(not(windows))]
 use crate::{
     Pane, Ui,
     controls::{self, ButtonKind, Paint},
@@ -22,6 +24,7 @@ use crate::{
     view::scroll_body,
 };
 
+#[cfg(not(windows))]
 pub(crate) const SCENES: &[Scene] = &[("activity", |ui| {
     reset_fixture(ui, Pane::Activity);
     ui.activity = ActivityPane::fixture_healthy();
@@ -32,6 +35,7 @@ const MAX_ROWS: usize = 16;
 const VITALS_POLL_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(windows, derive(serde::Serialize))]
 pub enum Tone {
     Normal,
     Success,
@@ -39,6 +43,7 @@ pub enum Tone {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(windows, derive(serde::Serialize))]
 pub struct ActivityRow {
     pub title: String,
     pub detail: String,
@@ -121,6 +126,12 @@ fn activity_row(line: &JournalLine, now_ms: u64) -> Option<ActivityRow> {
                 Tone::Normal,
             )
         }
+        #[cfg(windows)]
+        JournalEvent::ResumeRecovery { retained, restored } => row(
+            "Recovered workspace state".into(),
+            format!("{retained} windows kept in place · {restored} restored"),
+            Tone::Success,
+        ),
         JournalEvent::Stop => row(
             "Agent stopped cleanly".into(),
             "Parked windows restored before exit.".into(),
@@ -239,6 +250,8 @@ fn activity_row(line: &JournalLine, now_ms: u64) -> Option<ActivityRow> {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct FileStamp {
+    #[cfg(windows)]
+    identity: Option<[u64; 3]>,
     modified: Option<SystemTime>,
     len: u64,
     #[cfg(unix)]
@@ -265,6 +278,7 @@ pub struct ActivityPane {
 impl ActivityPane {
     /// Primes vitals and journal state when entering the Activity pane so the
     /// initial instant frame renders populated data instead of blank defaults.
+    #[cfg(not(windows))]
     pub fn prepare_open(&mut self, fixture: bool) {
         if fixture {
             return;
@@ -275,6 +289,7 @@ impl ActivityPane {
 
     /// Polls the journal (incrementally tailing appends) and refreshes process vitals at 1 Hz
     /// while the Activity pane is visible.
+    #[cfg(not(windows))]
     pub fn poll(&mut self, visible: bool, fixture: bool) -> bool {
         if !visible || fixture {
             return false;
@@ -310,14 +325,22 @@ impl ActivityPane {
     pub(crate) fn poll_paths(&mut self, live: &Path, rotated: &Path, now_ms: u64) -> bool {
         let live_stamp = file_stamp(live);
         let rotated_stamp = file_stamp(rotated);
-        if self.loaded && self.live_stamp == live_stamp && self.rotated_stamp == rotated_stamp {
+        if self.loaded
+            && self.error.is_none()
+            && self.live_stamp == live_stamp
+            && self.rotated_stamp == rotated_stamp
+        {
             return false;
         }
         let live_len = live_stamp.map_or(0, |stamp| stamp.len);
         let same_live_file = match (self.live_stamp, live_stamp) {
             #[cfg(unix)]
             (Some(prev), Some(curr)) => prev.dev == curr.dev && prev.ino == curr.ino,
-            #[cfg(not(unix))]
+            #[cfg(windows)]
+            (Some(prev), Some(curr)) => {
+                prev.identity.is_some() && prev.identity == curr.identity && curr.len > prev.len
+            }
+            #[cfg(not(any(windows, unix)))]
             (Some(_), Some(_)) => true,
             _ => false,
         };
@@ -351,6 +374,16 @@ impl ActivityPane {
         }
         self.reload_paths(live, rotated, live_stamp, rotated_stamp, now_ms);
         true
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn refresh(&mut self, live: &Path, rotated: &Path, now_ms: u64) {
+        if !self.poll_paths(live, rotated, now_ms) && self.error.is_none() {
+            // Even when no new events arrive, ages advance and older events expire.
+            let cutoff = now_ms.saturating_sub(WINDOW_24H_MS);
+            self.lines.retain(|line| line.t >= cutoff);
+            self.report = DoctorReport::from_lines(&self.lines, now_ms, self.skipped);
+        }
     }
 
     fn reload_paths(
@@ -443,6 +476,7 @@ impl ActivityPane {
     }
 }
 
+#[cfg(not(windows))]
 pub fn pane(ui: &Ui, p: Paint) -> El {
     let report = &ui.activity.report;
     let vitals = ui
@@ -667,6 +701,8 @@ fn file_stamp(path: &Path) -> Option<FileStamp> {
     #[cfg(unix)]
     use std::os::unix::fs::MetadataExt;
     Some(FileStamp {
+        #[cfg(windows)]
+        identity: crate::windows::activity::file_id(path),
         modified: metadata.modified().ok(),
         len: metadata.len(),
         #[cfg(unix)]
@@ -684,6 +720,7 @@ fn read_full(rotated: &Path, live: &Path) -> Result<(Vec<JournalLine>, usize, u6
     Ok((lines, skipped, live_offset))
 }
 
+#[cfg(not(windows))]
 pub(crate) fn process_vitals() -> String {
     let usage = procwatch::usage();
     match (usage.footprint, usage.fds) {
@@ -700,6 +737,11 @@ const fn plural(count: usize) -> &'static str {
 fn human_restore_reason(reason: &str) -> String {
     match reason {
         "pause" => "Paused automatic tiling".into(),
+        "restart" => "Restarted Spaceman".into(),
+        "quit" => "Quit Spaceman".into(),
+        "builtin" => "Paused on the built-in display".into(),
+        "retry" => "Retried a pending restore".into(),
+        "startup" => "Recovered windows at startup".into(),
         "restore all" => "Paused or quitting Spaceman".into(),
         "startup without saved workspaces" => "Startup recovery without saved workspaces".into(),
         other => other.into(),

@@ -17,7 +17,7 @@ pub(crate) fn root_usage(executable: &str) -> String {
         format!("  {executable} workspaces <list|assign|launch|clear> ..."),
         format!("  {executable} config-check <config.toml>"),
     ];
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         lines.extend([
             String::new(),
@@ -45,7 +45,7 @@ pub(crate) fn root_usage(executable: &str) -> String {
 pub(crate) fn root(executable: &str) -> String {
     let mut sections = vec![
         format!(
-            "Spaceman {} — macOS tiling window manager",
+            "Spaceman {} — tiling window manager",
             spaceman::build_version()
         ),
         String::new(),
@@ -61,7 +61,7 @@ pub(crate) fn root(executable: &str) -> String {
         "  workspaces <subcommand>    List, assign, launch, and clear workspace settings".into(),
         "  config-check <path>        Validate a config.toml file".into(),
     ];
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         sections.extend([
             String::new(),
@@ -100,11 +100,11 @@ pub(crate) fn subcommand(executable: &str, name: &str) -> Option<String> {
         "config" => config_help(executable),
         "rules" => rules_help(executable),
         "workspaces" => workspaces_help(executable),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         "ctl" => ctl_help(executable),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         "open" => format!(
-            "Open Spaceman Settings on a specific pane, feature, or Lab via control.sock.\n\nUsage:\n  {executable} open <url-or-target>\n\nExamples:\n  {executable} open spaceman://settings/workspaces\n  {executable} open spaceman://labs/swipe-scrub\n  {executable} open spaceman://features/gaps\n  {executable} open rules\n\nNotes:\n  - Deep links only open Settings and highlight a target; they never mutate config.toml."
+            "Open Spaceman Settings on a specific pane, feature, or Lab via local IPC.\n\nUsage:\n  {executable} open <url-or-target>\n\nExamples:\n  {executable} open spaceman://settings/workspaces\n  {executable} open spaceman://labs/swipe-scrub\n  {executable} open spaceman://features/gaps\n  {executable} open rules\n\nNotes:\n  - Deep links only open Settings and highlight a target; they never mutate config.toml."
         ),
         "config-check" => format!(
             "Validate a Spaceman configuration file.\n\nUsage:\n  {executable} config-check <config.toml>"
@@ -115,31 +115,31 @@ pub(crate) fn subcommand(executable: &str, name: &str) -> Option<String> {
         "replay" => format!(
             "Replay a recorded observation fixture through the reconciler.\n\nUsage:\n  {executable} replay <fixture.json>"
         ),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         "snapshot" => format!(
             "Capture a dry-run window observation and reconciliation as JSON.\n\nUsage:\n  {executable} snapshot"
         ),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         "displays" => format!(
             "List connected displays and their IDs, names, and frames as JSON.\n\nUsage:\n  {executable} displays"
         ),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         "hud" => format!(
             "Render a live terminal HUD of displays, workspaces, and tiles.\n\nUsage:\n  {executable} hud"
         ),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         "retile" => format!(
             "Run one observation and reconciliation cycle.\n\nUsage:\n  {executable} retile [--apply]\n\nOptions:\n  --apply    Apply computed frames to live windows (dry-run by default)"
         ),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         "watch" => format!(
             "Run N observation and reconciliation cycles.\n\nUsage:\n  {executable} watch <cycles> [--apply]"
         ),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         "watch-window" => format!(
             "Run N cycles scoped to a single window ID.\n\nUsage:\n  {executable} watch-window <window-id> <cycles> [--apply]"
         ),
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         "run" => format!(
             "Run the persistent reconciliation loop in the foreground.\n\nUsage:\n  {executable} run [--apply]"
         ),
@@ -188,8 +188,10 @@ pub(crate) fn config_help(executable: &str) -> String {
         "  labs.scratchpad             true | false  The i3/sway-style Scratchpad and its two shortcuts",
         "  labs.activity               true | false  Settings › Activity: arrangement log and diagnostics",
         "  labs.focus_follows_mouse    true | false  The tile the pointer rests on takes focus",
-        "  labs.window_overlay         true | false  Hold Option+Shift for a card on the window under the pointer",
-        "  labs.command_tab            true | false  Command+Tab switches windows across workspaces",
+        "  labs.window_overlay         true | false  Open the window action panel",
+        "  labs.command_tab            true | false  Use the desk switcher across workspaces",
+        #[cfg(windows)]
+        "  labs.alt_tab                true | false  Replace Windows Alt+Tab with the desk switcher",
         "  labs.swipe_scrub            true | false  Interactive finger-tracked swipe picker in the HUD",
         "  labs.focus_border           true | false  Highlight ring around the focused window",
         "  labs.dim_inactive_displays  true | false  Subtle dark wash over inactive displays",
@@ -218,7 +220,7 @@ pub(crate) fn rules_help(executable: &str) -> String {
         &format!("  {executable} rules remove --app <bundle-id> [--json]"),
         "",
         "Options for 'add':",
-        "  --app <bundle-id>          Match windows by macOS bundle identifier (alias: --bundle-id)",
+        "  --app <bundle-id>          Match windows by app identifier (alias: --bundle-id)",
         "  --title <title>            Require an exact window title match",
         "  --title-contains <text>    Require the window title to contain <text>, ignoring case",
         "  --workspace <ws>           Route matching windows to workspace 1-10 or A-Z",
@@ -255,10 +257,10 @@ pub(crate) fn workspaces_help(executable: &str) -> String {
     .join("\n")
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 pub(crate) fn ctl_help(executable: &str) -> String {
     [
-        "Send a live control command to the running Spaceman agent over control.sock.",
+        "Send a live control command to the running Spaceman agent over local IPC.",
         "",
         "Usage:",
         &format!("  {executable} ctl <command> [args...]"),
@@ -267,6 +269,12 @@ pub(crate) fn ctl_help(executable: &str) -> String {
         "  status                     Print agent status JSON",
         "  debug                      Print live displays, tiles, focus, and targets JSON",
         "  settings                   Print agent-only settings state JSON",
+        #[cfg(windows)]
+        "  hud                        Show the workspace strip for six seconds",
+        #[cfg(windows)]
+        "  hud-status                 Print strip visibility, position and app counts",
+        #[cfg(windows)]
+        "  tray-status                Print the current Windows notification icons",
         "",
         "Workspaces:",
         "  switch <workspace|next|prev>",
@@ -303,12 +311,20 @@ pub(crate) fn ctl_help(executable: &str) -> String {
         "",
         "Agent & UI:",
         "  pause | resume             Pause (and restore windows) or resume tiling",
+        #[cfg(windows)]
+        "  restore-alt-tab            Release Alt+Tab for this session (alias restore-command-tab)",
+        #[cfg(not(windows))]
         "  restore-command-tab        Turn native Command+Tab back on (works with no agent running)",
         "  wrong                      Record an anomaly marker in the arrangement journal",
         "  open <url-or-target>       Open Settings on a spaceman:// link, pane, feature, or Lab",
         "  open-settings              Open the Spaceman Settings window",
+        #[cfg(not(windows))]
         "  open-accessibility         Open Accessibility onboarding / System Settings",
+        #[cfg(windows)]
+        "  open-accessibility         Open the Window access step of Setup",
         "  check-for-updates          Check for Spaceman updates",
+        #[cfg(windows)]
+        "  update-status              Read the latest check without starting another one",
         "  toggle-launch-at-login     Toggle Launch at Login registration",
         "  restart | quit             Restore parked windows and exit the agent (does not relaunch)",
     ]
@@ -318,6 +334,20 @@ pub(crate) fn ctl_help(executable: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_agent_controls_are_discoverable() {
+        let help = ctl_help("spaceman");
+        for name in [
+            "restore-alt-tab",
+            "restore-command-tab",
+            "open-accessibility",
+            "check-for-updates",
+        ] {
+            assert!(help.contains(name));
+        }
+    }
 
     #[test]
     fn help_lists_focus_recent_and_file_only_workspace_order() {

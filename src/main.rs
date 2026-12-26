@@ -1,8 +1,12 @@
+#[cfg(target_os = "macos")]
+use std::collections::HashMap;
 use std::{
-    collections::HashMap,
     env, fs,
     io::{self, Write},
     process::ExitCode,
+};
+#[cfg(target_os = "macos")]
+use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -11,14 +15,16 @@ use std::{
     time::Duration,
 };
 
+#[cfg(target_os = "macos")]
+use spaceman::{Engine, Reconciliation};
 mod cli;
+#[cfg(windows)]
+mod windows_client;
 
 use serde::{Deserialize, Serialize};
 #[cfg(target_os = "macos")]
 use spaceman::live::window_scope::WindowScope;
-use spaceman::{
-    Engine, Model, NativeObservation, Reconciliation, ReconciliationEvidence, Settings, reconcile,
-};
+use spaceman::{Model, NativeObservation, ReconciliationEvidence, Settings, reconcile};
 
 #[derive(Deserialize)]
 struct Replay {
@@ -66,6 +72,12 @@ fn main() -> ExitCode {
     let apply = rest.last() == Some(&"--apply");
 
     let result = match (command.as_str(), rest.as_slice()) {
+        #[cfg(windows)]
+        (
+            "ctl" | "open" | "snapshot" | "displays" | "hud" | "retile" | "watch" | "watch-window"
+            | "run",
+            _,
+        ) => windows_client::execute(&command, &arguments),
         ("replay", [path]) => run_replay(path).and_then(to_json),
         #[cfg(target_os = "macos")]
         ("snapshot", []) => run_retile(false).and_then(to_json),
@@ -230,7 +242,7 @@ fn doctor_since(now: u64, hours: Option<u64>) -> u64 {
     })
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 fn write_hud_frame(out: &mut impl Write, debug: &serde_json::Value) -> io::Result<()> {
     write!(out, "\x1b[2J\x1b[HSpaceman HUD  (Ctrl-C to close)\n\n")?;
     for display in debug["displays"].as_array().into_iter().flatten() {
@@ -298,10 +310,13 @@ fn write_hud_frame(out: &mut impl Write, debug: &serde_json::Value) -> io::Resul
     out.flush()
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 fn run_hud() -> Result<String, String> {
     loop {
+        #[cfg(target_os = "macos")]
         let source = spaceman::control::send(&["debug".into()])?;
+        #[cfg(windows)]
+        let source = windows_client::send(&["debug".into()])?;
         let debug: serde_json::Value =
             serde_json::from_str(&source).map_err(|error| error.to_string())?;
         let mut stdout = io::BufWriter::new(io::stdout().lock());
@@ -311,7 +326,7 @@ fn run_hud() -> Result<String, String> {
             }
             return Err(format!("failed to render HUD: {error}"));
         }
-        thread::sleep(Duration::from_millis(150));
+        std::thread::sleep(std::time::Duration::from_millis(150));
     }
 }
 

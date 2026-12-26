@@ -22,9 +22,8 @@ pub(super) const RESTORE_CONFIRM_TOLERANCE: i32 = 64;
 /// a WindowServer frame as a scaled Mission Control / Exposé thumbnail while
 /// Accessibility keeps the window parked off-screen.
 const EXPOSE_THUMBNAIL_MIN_SHRINK: i32 = 4;
-/// After this many undone re-parks in a row the window's reappearance is
-/// honored (re-homed) instead of fought; repeated honors exempt it from parking.
-pub(super) const REPARK_ATTEMPT_LIMIT: u8 = 3;
+pub(super) use crate::parking_policy::REPARK_ATTEMPT_LIMIT;
+use crate::parking_policy::{Drift, drift};
 
 /// Shared per-cycle context for parking decisions.
 struct ParkContext<'a> {
@@ -452,7 +451,13 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         });
         let bulk = context.bulk_reappeared_apps.contains(&window.app);
         let unhide_return = bulk || self.app_recently_set_aside(&window.app);
-        if (self.parked.settling(window, now) && !moved_since_park)
+        let action = drift(
+            self.parked.settling(window, now),
+            moved_since_park,
+            unhide_return,
+            self.parked.reparks(window),
+        );
+        if action == Drift::Wait
             || self.is_intentionally_summoned(
                 window,
                 context.frontmost.as_ref(),
@@ -478,7 +483,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
             // position stays parked off-screen.
             return None;
         }
-        if !unhide_return && self.parked.reparks(window) >= REPARK_ATTEMPT_LIMIT {
+        if action == Drift::Adopt {
             // The app undoes every park. Fighting on would flicker forever;
             // honor the reappearance instead (re-home, then exempt it from
             // parking if it keeps happening).
@@ -511,7 +516,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         if outcome == macos::ApplyOutcome::Applied {
             // Bulk or post-hide unhides (#787) re-park cleanly without counting
             // toward re-park escalation or a parking exemption.
-            if unhide_return {
+            if action == Drift::ReparkGroup {
                 self.parked.park_applied(window, now);
             } else {
                 // Only a confirmed park write that the app later undoes proves the

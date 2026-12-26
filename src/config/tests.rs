@@ -650,6 +650,7 @@ fn save_workspace_monitor_persists_overrides_and_clears_built_in_defaults() {
     drop(std::fs::remove_dir_all(dir));
 }
 
+#[cfg(unix)]
 #[test]
 fn save_workspace_monitor_preserves_symlink_target_without_sidecar_files() {
     let dir = std::env::temp_dir().join(format!(

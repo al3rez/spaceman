@@ -1,17 +1,20 @@
 //! Display edge and row drop bands and tile quarter-edge hit-testing.
 
-use crate::app::input::PointerBounds;
-use crate::{Direction, macos};
+#[cfg(windows)]
+use super::{DisplayOutputs, PointerBounds};
+use crate::Direction;
+#[cfg(not(windows))]
+use crate::{app::input::PointerBounds, macos::DisplayOutputs};
 
 /// Depth inside the tiled area (in addition to any outer gap) of the display's
 /// left and right full-height column drop bands, and of the top and bottom
 /// full-width row bands on portrait displays.
-pub(in crate::app) const DISPLAY_EDGE_DROP_BAND: i32 = 64;
+pub(crate) const DISPLAY_EDGE_DROP_BAND: i32 = 64;
 
 /// Left and right full-height edge bands on `output`. Each band runs the full
 /// height of `output`, includes the outer gap on that edge, and lies strictly
 /// inside `output`.
-pub(in crate::app) fn display_edge_bands(
+pub(crate) fn display_edge_bands(
     output: crate::Rect,
     usable: crate::Rect,
 ) -> (crate::Rect, crate::Rect) {
@@ -34,13 +37,19 @@ pub(in crate::app) fn display_edge_bands(
 }
 
 /// The full bounds of the display whose tiled area is `output`, or `output` itself.
-pub(super) fn display_screen(output: crate::Rect, outputs: &macos::DisplayOutputs) -> crate::Rect {
+#[cfg(not(windows))]
+pub(super) fn display_screen(output: crate::Rect, outputs: &DisplayOutputs) -> crate::Rect {
     outputs
         .displays()
         .iter()
         .zip(outputs.screens())
         .find(|(display, _)| display.frame == output)
         .map_or(output, |(_, screen)| screen)
+}
+
+#[cfg(windows)]
+pub(super) fn display_screen(_: crate::Rect, outputs: &DisplayOutputs) -> crate::Rect {
+    outputs.screen
 }
 
 /// `strips`, when given, is the display's full bounds: a side band then arms only once
@@ -81,7 +90,7 @@ pub(super) fn display_edge_drop(
 /// into the tiled area, includes the outer gap on that edge, and extends over the
 /// menu bar or Dock strip between `output` and the edge of `screen` (the display's
 /// full bounds). A corner belongs to the side band, armed or not, in the strips too.
-pub(in crate::app) fn display_row_bands(
+pub(crate) fn display_row_bands(
     output: crate::Rect,
     usable: crate::Rect,
     screen: crate::Rect,
@@ -117,7 +126,7 @@ pub(super) fn display_row_drop(
     output: crate::Rect,
     usable: crate::Rect,
     bounds: Option<PointerBounds>,
-    outputs: &macos::DisplayOutputs,
+    outputs: &DisplayOutputs,
 ) -> Option<Direction> {
     // A corner belongs to the side band even before that band is armed.
     let (left, right) = display_edge_bands(output, usable);
@@ -172,7 +181,7 @@ pub(super) fn display_edge_or_row_drop(
     output: crate::Rect,
     usable: crate::Rect,
     bounds: Option<PointerBounds>,
-    outputs: &macos::DisplayOutputs,
+    outputs: &DisplayOutputs,
 ) -> Option<Direction> {
     // On a portrait display, a side band also covers the menu bar and Dock strips at its
     // ends, so a pointer that only crossed into them has not left the side (#612).

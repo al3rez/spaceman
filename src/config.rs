@@ -17,7 +17,10 @@ use labs::RawLabs;
 pub use labs::{LabFeature, LabsConfig, LabsDoc};
 pub use launch::WorkspaceLaunch;
 use paths::parse_path;
+#[cfg(target_os = "macos")]
 pub(crate) use paths::seed_first_run_config;
+#[cfg(windows)]
+pub use paths::windows_pipe_name;
 #[cfg(test)]
 pub(crate) use paths::{FIRST_RUN_STATE_MARKERS, seed_first_run_config_at};
 pub use paths::{
@@ -303,6 +306,18 @@ pub fn same_bundle_id(left: &str, right: &str) -> bool {
 pub fn validate_bundle_id(bundle_id: &str) -> Result<(), String> {
     if bundle_id.trim().is_empty() {
         return Err("cannot be empty".into());
+    }
+    #[cfg(windows)]
+    if bundle_id.len() <= 255
+        && bundle_id.len() > 4
+        && bundle_id.to_ascii_lowercase().ends_with(".exe")
+        && bundle_id.trim() == bundle_id
+        && !bundle_id.starts_with('.')
+        && !bundle_id
+            .chars()
+            .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
+    {
+        return Ok(());
     }
     let core = bundle_id.strip_suffix('/').unwrap_or(bundle_id);
     let valid = bundle_id.len() <= 255

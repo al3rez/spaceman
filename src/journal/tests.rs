@@ -164,6 +164,7 @@ fn still_open_anomaly_keeps_the_time_before_it_was_journaled() {
     assert_eq!(stats.longest_ms, 4_000);
 }
 
+#[cfg(unix)]
 #[test]
 fn journal_rotates_and_reads_both_generations() {
     let directory = std::env::temp_dir().join(format!(
