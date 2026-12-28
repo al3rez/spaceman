@@ -1,6 +1,7 @@
+#[cfg(unix)]
+use std::os::unix::fs::symlink;
 use std::{
     fs,
-    os::unix::fs::symlink,
     sync::{Arc, Barrier},
     thread,
 };
@@ -128,6 +129,7 @@ fn concurrent_mixed_cli_config_mutations_preserve_every_edit() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn config_edits_preserve_symlink_and_update_target() {
     let temp = TempConfig::new("symlink-preserve");
@@ -208,6 +210,7 @@ fn config_edits_preserve_symlink_and_update_target() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn config_set_follows_chained_and_dangling_symlinks() {
     let temp = TempConfig::new("symlink-chain");

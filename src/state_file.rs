@@ -1,10 +1,11 @@
+#[cfg(unix)]
+use std::os::{
+    fd::AsRawFd,
+    unix::fs::{OpenOptionsExt, PermissionsExt},
+};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Write},
-    os::{
-        fd::AsRawFd,
-        unix::fs::{OpenOptionsExt, PermissionsExt},
-    },
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -39,8 +40,10 @@ fn write_atomic_as(path: &Path, bytes: &[u8], mode: Mode) -> io::Result<()> {
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
+    #[cfg(unix)]
     let parent_created = !parent.exists();
     fs::create_dir_all(parent)?;
+    #[cfg(unix)]
     if parent_created && matches!(mode, Mode::OwnerOnly) {
         drop(fs::set_permissions(
             parent,
@@ -54,12 +57,16 @@ fn write_atomic_as(path: &Path, bytes: &[u8], mode: Mode) -> io::Result<()> {
     }
     result?;
     // The rename is durable once the directory entry is.
+    #[cfg(windows)]
+    return Ok(());
+    #[cfg(unix)]
     fsync(&File::open(parent)?)
 }
 
 fn write_and_rename(path: &Path, temporary: &Path, bytes: &[u8], mode: Mode) -> io::Result<()> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
+    #[cfg(unix)]
     if matches!(mode, Mode::OwnerOnly) {
         options.mode(0o600);
     }
@@ -82,6 +89,12 @@ fn temporary_path(path: &Path) -> PathBuf {
     path.with_file_name(format!(".{name}.{}.{id}.tmp", std::process::id()))
 }
 
+#[cfg(windows)]
+fn fsync(file: &File) -> io::Result<()> {
+    file.sync_all()
+}
+
+#[cfg(unix)]
 fn fsync(file: &File) -> io::Result<()> {
     // SAFETY: `file` owns a valid open descriptor for the duration of the call.
     if unsafe { libc::fsync(file.as_raw_fd()) } == 0 {
@@ -91,7 +104,7 @@ fn fsync(file: &File) -> io::Result<()> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

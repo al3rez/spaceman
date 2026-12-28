@@ -72,7 +72,16 @@ pub fn lock_config(path: &Path) -> std::io::Result<ConfigLock> {
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(parent)?;
+    #[cfg(unix)]
     let dir = std::fs::File::open(parent)?;
+    // Windows does not support LockFileEx on directory handles.
+    #[cfg(windows)]
+    let dir = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(parent.join(".spaceman-config.lock"))?;
     dir.lock()?;
     Ok(ConfigLock { _dir: dir })
 }
@@ -643,6 +652,6 @@ mod tests {
             "{}",
             saved[1]
         );
-        assert_eq!(saved[1], example);
+        assert_eq!(saved[1], example.replace("\r\n", "\n"));
     }
 }

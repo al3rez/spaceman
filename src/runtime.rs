@@ -1,6 +1,7 @@
 mod edits;
 pub(crate) mod ghost;
 mod space_snapshot;
+#[cfg(target_os = "macos")]
 pub(crate) use space_snapshot::EngineSpaceSnapshot;
 
 use crate::{

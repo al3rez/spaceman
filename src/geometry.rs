@@ -270,6 +270,21 @@ pub fn center_on(frame: Rect, output: Rect) -> Rect {
     onto_displays(Rect { x, y, ..frame }, &[], output)
 }
 
+/// Destination for a stranded prompt. A visible edge wider than the two-pixel
+/// parking strip means the dialog is already accessible on a connected display.
+#[cfg(any(target_os = "macos", windows, test))]
+pub(crate) fn modal_target(frame: Rect, screens: &[Rect], display: Rect) -> Option<Rect> {
+    if frame.width < crate::layout_tree::MIN_TILE_EXTENT
+        || frame.height < crate::layout_tree::MIN_TILE_EXTENT
+        || screens.iter().any(|s| s.contains_center(frame))
+        || shows_wider_than(frame, screens, 2)
+    {
+        return None;
+    }
+    let target = center_on(frame, display);
+    (target.x != frame.x || target.y != frame.y).then_some(target)
+}
+
 /// Whether a window at `actual` sits where parking it at `target` leaves it.
 /// macOS keeps a window's title bar on screen, so it may hold the window above
 /// the requested bottom corner; the horizontal position is what hides it.
@@ -742,6 +757,56 @@ mod tests {
             height: 700,
         };
         assert_eq!(display_for_frame(mostly_right, &displays, 1), Some(right));
+    }
+
+    #[test]
+    fn modal_recovery_checks_every_screen_and_preserves_prompt_extent() {
+        let main = Rect {
+            x: 0,
+            y: 0,
+            width: 1000,
+            height: 700,
+        };
+        let other = Rect {
+            x: -1200,
+            y: -40,
+            width: 1200,
+            height: 860,
+        };
+        let screens = [main, other];
+        let edge = Rect {
+            x: 998,
+            y: 90,
+            width: 200,
+            height: 130,
+        };
+        assert_eq!(
+            modal_target(edge, &screens, other),
+            Some(Rect {
+                x: -700,
+                y: 325,
+                ..edge
+            })
+        );
+        assert_eq!(modal_target(Rect { x: 997, ..edge }, &screens, other), None);
+        assert_eq!(modal_target(Rect { x: -900, ..edge }, &screens, main), None);
+        assert_eq!(
+            modal_target(Rect { height: 49, ..edge }, &screens, other),
+            None
+        );
+        let large = Rect {
+            width: 1600,
+            height: 900,
+            ..edge
+        };
+        assert_eq!(
+            modal_target(large, &screens, main),
+            Some(Rect {
+                x: 0,
+                y: 0,
+                ..large
+            })
+        );
     }
 
     #[test]

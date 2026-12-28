@@ -400,15 +400,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         screens: &[crate::Rect],
         display: crate::Rect,
     ) -> bool {
-        if frame.width < crate::layout_tree::MIN_TILE_EXTENT
-            || frame.height < crate::layout_tree::MIN_TILE_EXTENT
-            || screens.iter().any(|s| s.contains_center(frame))
-            || crate::geometry::shows_wider_than(frame, screens, 2)
-        {
-            return false;
-        }
-        let target = crate::geometry::center_on(frame, display);
-        target.x != frame.x || target.y != frame.y
+        crate::geometry::modal_target(frame, screens, display).is_some()
     }
 
     /// Detects and validates a frontmost focused unmanaged window sitting completely off every

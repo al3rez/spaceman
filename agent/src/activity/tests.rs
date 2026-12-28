@@ -121,9 +121,12 @@ fn workspace_switch_diffs_stay_out_of_recent_activity() {
 #[test]
 fn activity_pane_tails_appends_waits_for_partial_lines_and_reloads_on_rotation() {
     use std::io::Write;
-    let dir = std::env::temp_dir().join(format!("spaceman-activity-tail-{}", std::process::id()));
-    drop(std::fs::remove_dir_all(&dir));
-    std::fs::create_dir_all(&dir).unwrap();
+    let stamp = spaceman::config::now().as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "spaceman-activity-tail-{}-{stamp}",
+        std::process::id()
+    ));
+    std::fs::create_dir(&dir).unwrap();
     let live = dir.join("journal.jsonl");
     let rotated = dir.join("journal.1.jsonl");
     let stop_line = |t| format!("{{\"t\":{t},\"kind\":\"stop\"}}\n");
@@ -197,5 +200,7 @@ fn activity_pane_tails_appends_waits_for_partial_lines_and_reloads_on_rotation()
         1
     );
 
-    drop(std::fs::remove_dir_all(&dir));
+    std::fs::remove_file(&live).unwrap();
+    std::fs::remove_file(&rotated).unwrap();
+    std::fs::remove_dir(&dir).unwrap();
 }

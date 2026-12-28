@@ -175,7 +175,25 @@ macro_rules! define_labs {
     };
 }
 
-define_labs! {
+// Keep the Windows shell override independent from the portable switcher shortcut.
+// Existing command_tab profiles must never opt in to replacing Alt+Tab on upgrade.
+macro_rules! platform_labs {
+    (active: [$($common:tt)*], $($rest:tt)*) => {
+        #[cfg(windows)]
+        define_labs! {
+            active: [
+                $($common)*
+                /// Use the Spaceman switcher for Alt+Tab and Alt+Shift+Tab.
+                AltTab => alt_tab ("alt_tab"),
+            ],
+            $($rest)*
+        }
+        #[cfg(not(windows))]
+        define_labs! { active: [$($common)*], $($rest)* }
+    };
+}
+
+platform_labs! {
     active: [
         /// The i3/sway-style Scratchpad ([`crate::scratchpad`]) and its `⌥\` / `⌥⇧\` shortcuts.
         Scratchpad => scratchpad ("scratchpad"),
@@ -243,6 +261,20 @@ mod tests {
         assert_eq!(
             LabFeature::parse("window_overlay"),
             Some(LabFeature::WindowOverlay)
+        );
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn alt_tab_requires_an_independent_opt_in() {
+        let existing: LabsConfig = toml::from_str("command_tab = true").unwrap();
+        assert!(!existing.enabled(LabFeature::AltTab));
+        let opt_in: LabsConfig = toml::from_str("alt_tab = true").unwrap();
+        assert!(opt_in.enabled(LabFeature::AltTab));
+        assert!(!opt_in.command_tab);
+        assert_eq!(
+            toml::from_str::<LabsConfig>(&toml::to_string(&opt_in).unwrap()).unwrap(),
+            opt_in
         );
     }
 

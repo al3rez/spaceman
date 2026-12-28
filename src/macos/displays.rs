@@ -35,42 +35,7 @@ pub struct DisplayOutput {
     pub is_main: bool,
 }
 
-/// Summary of connected built-in vs external displays, used for
-/// `settings.pause_on_builtin_display`.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct DisplayTopology {
-    pub builtin: usize,
-    pub external: usize,
-}
-
-impl DisplayTopology {
-    /// Builds a topology from each connected display's `is_builtin` flag.
-    #[must_use]
-    pub fn from_builtin_flags(displays: impl IntoIterator<Item = bool>) -> Self {
-        let mut topology = Self::default();
-        for is_builtin in displays {
-            if is_builtin {
-                topology.builtin += 1;
-            } else {
-                topology.external += 1;
-            }
-        }
-        topology
-    }
-
-    /// True when at least one built-in display is connected and zero external displays are attached.
-    /// Desktop Macs (0 built-in displays) return `false`.
-    #[must_use]
-    pub const fn is_builtin_only(self) -> bool {
-        self.builtin > 0 && self.external == 0
-    }
-
-    /// True when at least one external display is connected.
-    #[must_use]
-    pub const fn has_external(self) -> bool {
-        self.external > 0
-    }
-}
+pub use crate::display_policy::DisplayTopology;
 
 /// Maximum distance outside a display's visible tiling frame (in points) that a
 /// synthetic `DisplayOutputs::new` still attributes to that display's reserved

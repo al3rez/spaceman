@@ -235,6 +235,47 @@ fn listed(list: &[&str], bundle_id: &str) -> bool {
 }
 
 fn known_role(bundle_id: &str) -> Option<Role> {
+    // Windows observes a normalized executable name, including for Store
+    // apps hosted by ApplicationFrameHost. Treat it as a known role so a
+    // small browser window still belongs with the other browser windows.
+    #[cfg(windows)]
+    match bundle_id.to_ascii_lowercase().as_str() {
+        "chrome.exe" | "msedge.exe" | "brave.exe" | "firefox.exe" | "vivaldi.exe" | "opera.exe"
+        | "zen.exe" | "arc.exe" | "chromium.exe" | "librewolf.exe" | "waterfox.exe"
+        | "duckduckgo.exe" => return Some(Role::Web),
+        "code.exe"
+        | "code - insiders.exe"
+        | "devenv.exe"
+        | "windowsterminal.exe"
+        | "cursor.exe"
+        | "powershell.exe"
+        | "pwsh.exe"
+        | "cmd.exe"
+        | "idea64.exe"
+        | "rider64.exe"
+        | "pycharm64.exe"
+        | "webstorm64.exe"
+        | "wezterm-gui.exe"
+        | "githubdesktop.exe"
+        | "sublime_text.exe"
+        | "zed.exe"
+        | "opencode.exe"
+        | "codex.exe"
+        | "alacritty.exe" => return Some(Role::Code),
+        "slack.exe" | "discord.exe" | "ms-teams.exe" | "teams.exe" | "outlook.exe" | "olk.exe"
+        | "telegram.exe" | "whatsapp.exe" | "signal.exe" | "zoom.exe" | "thunderbird.exe"
+        | "chatgpt.exe" => return Some(Role::Chat),
+        "winword.exe" | "excel.exe" | "notepad.exe" | "powerpnt.exe" | "explorer.exe"
+        | "obsidian.exe" | "notion.exe" | "onenote.exe" | "figma.exe" | "acrord32.exe"
+        | "acrobat.exe" | "soffice.bin" => return Some(Role::Docs),
+        "vlc.exe"
+        | "spotify.exe"
+        | "wmplayer.exe"
+        | "microsoft.photos.exe"
+        | "microsoft.media.player.exe"
+        | "mpv.exe" => return Some(Role::Media),
+        _ => {}
+    }
     let prefixed = |prefixes: &[&str]| {
         prefixes.iter().any(|prefix| {
             bundle_id

@@ -104,6 +104,7 @@ fn existing_install_state_markers_including_journal_prevent_first_run_modifier_s
 }
 
 #[cfg(unix)]
+#[cfg(unix)]
 #[test]
 fn dangling_config_symlink_is_never_overwritten_on_first_run() {
     let dir = TempSupportDir::new("symlink");

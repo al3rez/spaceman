@@ -14,7 +14,9 @@ mod state;
 pub(crate) use deck::DeckMode;
 pub(crate) use display_map::DisplayMap;
 pub use id::WorkspaceId;
-pub(crate) use residency::{FloatCause, Residency};
+pub(crate) use residency::FloatCause;
+#[cfg(any(test, target_os = "macos"))]
+pub(crate) use residency::Residency;
 pub(crate) use state::{SavedSlot, WorkspaceState};
 
 #[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
